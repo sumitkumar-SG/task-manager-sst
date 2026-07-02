@@ -1,0 +1,29 @@
+{
+  "name": "task-manager-sst",
+  "version": "1.0.0",
+  "description": "CRUD API for managing tasks, built on SST v3 + DynamoDB using a controller-service-repository architecture.",
+  "type": "module",
+  "scripts": {
+    "local": "node src/local/server.js",
+    "test": "node --test",
+    "dev": "sst dev",
+    "deploy": "sst deploy --stage dev",
+    "remove": "sst remove --stage dev"
+  },
+  "keywords": [
+    "sst",
+    "dynamodb",
+    "serverless",
+    "crud"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.620.0",
+    "@aws-sdk/lib-dynamodb": "^3.620.0",
+    "express": "^5.2.1"
+  },
+  "devDependencies": {
+    "sst": "^3.17.0"
+  }
+}
