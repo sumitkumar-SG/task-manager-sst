@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+
+# sst
+.sst/
+.open-next/
+
+# env / secrets (never commit)
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+npm-debug.log*
+
+# os
+.DS_Store
+
+# local editor / tooling
+.claude/
+.vscode/
+.idea/
