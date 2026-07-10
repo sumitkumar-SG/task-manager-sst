@@ -9,16 +9,32 @@ import { STATUSES, PRIORITIES } from "../src/services/task.service.js";
 describe("openapi spec", () => {
   test("is a valid-looking OpenAPI 3 document", () => {
     assert.equal(openApiSpec.openapi, "3.0.3");
-    assert.equal(openApiSpec.info.title, "Task Manager API");
+    assert.equal(openApiSpec.info.title, "Advanced Task Manager API");
     assert.ok(openApiSpec.info.version);
   });
 
-  test("documents all five endpoints", () => {
+  test("documents the core task endpoints", () => {
     assert.deepEqual(Object.keys(openApiSpec.paths["/tasks"]).sort(), ["get", "post"]);
     assert.deepEqual(
       Object.keys(openApiSpec.paths["/tasks/{id}"]).sort(),
       ["delete", "get", "put"],
     );
+  });
+
+  test("documents the auth + developer + advanced task endpoints", () => {
+    for (const p of [
+      "/login",
+      "/developers",
+      "/developers/{id}",
+      "/tasks/stats",
+      "/tasks/search",
+      "/tasks/status/{status}",
+      "/tasks/developer/{developerId}",
+      "/tasks/{id}/assign",
+    ]) {
+      assert.ok(openApiSpec.paths[p], `expected path ${p} to be documented`);
+    }
+    assert.ok(openApiSpec.components.securitySchemes.bearerAuth, "expected bearerAuth scheme");
   });
 
   test("enums stay in sync with the service layer", () => {

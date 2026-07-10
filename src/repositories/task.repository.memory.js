@@ -32,6 +32,10 @@ export function createMemoryTaskRepository(seed = []) {
       return { items, nextCursor };
     },
 
+    async listAll() {
+      return ordered().map((t) => ({ ...t }));
+    },
+
     async getById(id) {
       const task = store.get(id);
       return task ? { ...task } : null;

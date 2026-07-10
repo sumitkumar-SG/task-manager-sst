@@ -1,55 +1,31 @@
 import { createTaskController } from "../controllers/task.controller.js";
 import { createTaskService } from "../services/task.service.js";
+import { createDeveloperService } from "../services/developer.service.js";
 import { createDynamoTaskRepository } from "../repositories/task.repository.dynamo.js";
-import { badRequest } from "../lib/response.js";
-import { toLambdaResponse } from "../lib/lambda.js";
+import { createDynamoDeveloperRepository } from "../repositories/developer.repository.dynamo.js";
+import { createAdapter } from "../lib/lambda.js";
 
 /**
- * AWS Lambda entrypoints (API Gateway v2 / HTTP API).
+ * AWS Lambda entrypoints for tasks (API Gateway v2 / HTTP API).
  *
- * These are thin adapters: they translate the proxy event into the controller's
- * normalised `{ params, query, body }` request, then serialise the controller's
- * `{ statusCode, body }` result into a Lambda proxy response. All real logic
- * lives in the controller -> service -> repository chain below.
+ * The task service is given the developer service so assignment features can
+ * validate developers and hydrate them into the "join" response. Every task
+ * route requires a valid JWT (auth: true).
  */
-const controller = createTaskController(createTaskService(createDynamoTaskRepository()));
+const developerService = createDeveloperService(createDynamoDeveloperRepository());
+const controller = createTaskController(
+  createTaskService(createDynamoTaskRepository(), developerService),
+);
 
-/** Parse a JSON body, returning a sentinel on malformed input. */
-const INVALID_JSON = Symbol("invalid-json");
-function parseBody(event) {
-  if (event.body === undefined || event.body === null || event.body === "") return undefined;
-  const raw = event.isBase64Encoded
-    ? Buffer.from(event.body, "base64").toString("utf8")
-    : event.body;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return INVALID_JSON;
-  }
-}
+export const list = createAdapter((req) => controller.list(req), { auth: true });
+export const get = createAdapter((req) => controller.get(req), { auth: true });
+export const create = createAdapter((req) => controller.create(req), { auth: true, needsBody: true });
+export const update = createAdapter((req) => controller.update(req), { auth: true, needsBody: true });
+export const remove = createAdapter((req) => controller.remove(req), { auth: true });
 
-/** Wrap a controller method as a Lambda handler. */
-function adapt(method, { needsBody = false } = {}) {
-  return async (event) => {
-    const request = {
-      params: event.pathParameters ?? {},
-      query: event.queryStringParameters ?? {},
-    };
-
-    if (needsBody) {
-      const body = parseBody(event);
-      if (body === INVALID_JSON) {
-        return toLambdaResponse(badRequest("Request body must be valid JSON"));
-      }
-      request.body = body;
-    }
-
-    return toLambdaResponse(await method(request));
-  };
-}
-
-export const list = adapt((req) => controller.list(req));
-export const get = adapt((req) => controller.get(req));
-export const create = adapt((req) => controller.create(req), { needsBody: true });
-export const update = adapt((req) => controller.update(req), { needsBody: true });
-export const remove = adapt((req) => controller.remove(req));
+// Week 3
+export const assign = createAdapter((req) => controller.assign(req), { auth: true, needsBody: true });
+export const listByDeveloper = createAdapter((req) => controller.listByDeveloper(req), { auth: true });
+export const listByStatus = createAdapter((req) => controller.listByStatus(req), { auth: true });
+export const search = createAdapter((req) => controller.search(req), { auth: true });
+export const stats = createAdapter((req) => controller.stats(req), { auth: true });

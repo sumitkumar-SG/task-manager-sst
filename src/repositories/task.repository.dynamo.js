@@ -48,6 +48,22 @@ export function createDynamoTaskRepository() {
       };
     },
 
+    async listAll() {
+      // Full scan, following pagination until the whole table is read. Used by
+      // the service for status/search/stats/by-developer filtering. Fine at this
+      // scale; a production app would use GSIs + Query instead of scanning.
+      const items = [];
+      let ExclusiveStartKey;
+      do {
+        const result = await doc.send(
+          new ScanCommand({ TableName: tableName(), ExclusiveStartKey }),
+        );
+        items.push(...(result.Items ?? []));
+        ExclusiveStartKey = result.LastEvaluatedKey;
+      } while (ExclusiveStartKey);
+      return items;
+    },
+
     async getById(id) {
       const result = await doc.send(
         new GetCommand({ TableName: tableName(), Key: { id } }),
