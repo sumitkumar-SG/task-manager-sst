@@ -57,5 +57,48 @@ export function createTaskController(service) {
         return fromError(err);
       }
     },
+
+    // --- Week 3: assignment, filtering, search, stats ---
+
+    async assign({ params = {}, body = {} } = {}) {
+      try {
+        const task = await service.assign(params.id, body?.developerId);
+        return ok(task);
+      } catch (err) {
+        return fromError(err);
+      }
+    },
+
+    async listByDeveloper({ params = {} } = {}) {
+      try {
+        return ok(await service.listByDeveloper(params.developerId));
+      } catch (err) {
+        return fromError(err);
+      }
+    },
+
+    async listByStatus({ params = {} } = {}) {
+      try {
+        return ok(await service.listByStatus(params.status));
+      } catch (err) {
+        return fromError(err);
+      }
+    },
+
+    async search({ query = {} } = {}) {
+      try {
+        return ok(await service.search(query.query));
+      } catch (err) {
+        return fromError(err);
+      }
+    },
+
+    async stats() {
+      try {
+        return ok(await service.stats());
+      } catch (err) {
+        return fromError(err);
+      }
+    },
   };
 }

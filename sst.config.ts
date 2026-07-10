@@ -10,37 +10,63 @@ export default $config({
   app(input) {
     return {
       name: "task-manager-sst",
-      // On non-production stages, tear everything down on `sst remove`.
       removal: input?.stage === "production" ? "retain" : "remove",
       protect: ["production"].includes(input?.stage),
       home: "aws",
     };
   },
   async run() {
-    // DynamoDB table. `id` is the partition (hash) key; every task is stored
-    // under its uuid. Other attributes are schemaless in DynamoDB, so we only
-    // declare the key attribute here.
-    const table = new sst.aws.Dynamo("Tasks", {
+    // --- Secrets ---
+    // Set before deploy with: npx sst secret set JwtSecret <a-long-random-value>
+    const jwtSecret = new sst.Secret("JwtSecret");
+
+    // --- Tables ---
+    const tasks = new sst.aws.Dynamo("Tasks", {
       fields: { id: "string" },
       primaryIndex: { hashKey: "id" },
     });
 
-    // HTTP API (API Gateway v2). Each route is backed by a Lambda handler that
-    // is granted access to the table via `link`. At runtime the handler reads
-    // the resolved table name through `Resource.Tasks.name`.
+    // Developers: primary key on id, plus a GSI on email for login lookups.
+    const developers = new sst.aws.Dynamo("Developers", {
+      fields: { id: "string", email: "string" },
+      primaryIndex: { hashKey: "id" },
+      globalIndexes: { EmailIndex: { hashKey: "email" } },
+    });
+
+    // --- HTTP API ---
     const api = new sst.aws.ApiGatewayV2("TaskApi");
 
-    api.route("GET /tasks", { handler: "src/handlers/tasks.list", link: [table] });
-    api.route("GET /tasks/{id}", { handler: "src/handlers/tasks.get", link: [table] });
-    api.route("POST /tasks", { handler: "src/handlers/tasks.create", link: [table] });
-    api.route("PUT /tasks/{id}", { handler: "src/handlers/tasks.update", link: [table] });
-    api.route("DELETE /tasks/{id}", { handler: "src/handlers/tasks.remove", link: [table] });
+    // Shared function args: access to both tables + the JWT secret as an env var.
+    const link = [tasks, developers];
+    const environment = { JWT_SECRET: jwtSecret.value };
+    const fn = (handler: string, extra = {}) => ({ handler, link, environment, ...extra });
 
-    // API documentation (static; no table access needed).
+    // Auth (public: no token required)
+    api.route("POST /login", fn("src/handlers/developers.login"));
+    api.route("POST /developers", fn("src/handlers/developers.register"));
+
+    // Developers (JWT enforced in the handler)
+    api.route("GET /developers", fn("src/handlers/developers.list"));
+    api.route("GET /developers/{id}", fn("src/handlers/developers.get"));
+
+    // Tasks. More specific literal routes are declared before "/tasks/{id}".
+    // (API Gateway v2 prefers literal segments over path variables regardless of
+    // order, but keeping them first mirrors the local Express ordering.)
+    api.route("GET /tasks", fn("src/handlers/tasks.list"));
+    api.route("POST /tasks", fn("src/handlers/tasks.create"));
+    api.route("GET /tasks/stats", fn("src/handlers/tasks.stats"));
+    api.route("GET /tasks/search", fn("src/handlers/tasks.search"));
+    api.route("GET /tasks/status/{status}", fn("src/handlers/tasks.listByStatus"));
+    api.route("GET /tasks/developer/{developerId}", fn("src/handlers/tasks.listByDeveloper"));
+    api.route("PUT /tasks/{id}/assign", fn("src/handlers/tasks.assign"));
+    api.route("GET /tasks/{id}", fn("src/handlers/tasks.get"));
+    api.route("PUT /tasks/{id}", fn("src/handlers/tasks.update"));
+    api.route("DELETE /tasks/{id}", fn("src/handlers/tasks.remove"));
+
+    // API documentation (static, public; no table or secret access needed).
     api.route("GET /docs", { handler: "src/handlers/docs.ui" });
     api.route("GET /docs.json", { handler: "src/handlers/docs.spec" });
 
-    // Printed after `sst deploy` / `sst dev`.
     return {
       api: api.url,
     };
