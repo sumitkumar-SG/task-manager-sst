@@ -1,0 +1,61 @@
+import { ok, created, fromError } from "../lib/response.js";
+
+/**
+ * Task controller.
+ *
+ * Framework-agnostic: each method takes a normalised request
+ * `{ params, query, body }` and returns a response object `{ statusCode, body }`
+ * from the response abstraction. The Lambda and Express adapters are responsible
+ * for translating their native request/response objects to/from these shapes.
+ *
+ * All error handling funnels through `fromError`, so a thrown HttpError becomes
+ * the right status and any unexpected error becomes a safe 500.
+ */
+export function createTaskController(service) {
+  return {
+    async list({ query = {} } = {}) {
+      try {
+        const result = await service.list({ limit: query.limit, cursor: query.cursor });
+        return ok(result);
+      } catch (err) {
+        return fromError(err);
+      }
+    },
+
+    async get({ params = {} } = {}) {
+      try {
+        const task = await service.getById(params.id);
+        return ok(task);
+      } catch (err) {
+        return fromError(err);
+      }
+    },
+
+    async create({ body } = {}) {
+      try {
+        const task = await service.create(body);
+        return created(task);
+      } catch (err) {
+        return fromError(err);
+      }
+    },
+
+    async update({ params = {}, body } = {}) {
+      try {
+        const task = await service.update(params.id, body);
+        return ok(task);
+      } catch (err) {
+        return fromError(err);
+      }
+    },
+
+    async remove({ params = {} } = {}) {
+      try {
+        const task = await service.remove(params.id);
+        return ok(task);
+      } catch (err) {
+        return fromError(err);
+      }
+    },
+  };
+}
